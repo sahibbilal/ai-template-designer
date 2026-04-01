@@ -1,0 +1,56 @@
+{
+  "name": "ai-designer",
+  "version": "1.0.0",
+  "description": "Standalone app: screen region capture → Ollama vision → HTML/CSS with live preview",
+  "main": "dist-main/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && node -e \"require('fs').copyFileSync('main/capture.html','dist-main/capture.html')\" && vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "dev": "concurrently \"npm run dev:main\" \"npm run dev:renderer\" \"electron .\"",
+    "dev:main": "tsc -p tsconfig.main.json --watch",
+    "dev:renderer": "vite build --watch",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/ws": "^8.18.1",
+    "concurrently": "^8.2.2",
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1",
+    "typescript": "^5.3.0",
+    "vite": "^5.0.0"
+  },
+  "dependencies": {
+    "chokidar": "^3.5.3",
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
+  },
+  "build": {
+    "appId": "com.ai-designer.app",
+    "productName": "AI Designer",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-main/**",
+      "dist-renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Designer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark">
+  <div class="app">
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon" aria-hidden="true">◆</span>
+        <div>
+          <h1>AI Designer</h1>
+          <p class="tagline">Design to code with local AI</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btnSettingsToggle" class="btn-icon" title="Settings">
+          <span aria-hidden="true">⚙</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workflow">
+      <main class="main">
+        <div class="pipeline">
+          <div class="step step-capture">
+            <div class="step-header">
+              <span class="step-num">1</span>
+              <h2>Capture</h2>
+            </div>
+            <p class="step-desc">Select a region from your screen (Figma, image, or any UI).</p>
+            <button type="button" id="btnCapture" class="btn btn-primary btn-lg">
+              <span class="btn-icon-left">▣</span>
+              Select screen region
+            </button>
+            <div id="capturePreview" class="capture-preview hidden">
+              <div class="capture-preview-header">
+                <span>Preview</span>
+                <span id="captureDimensions" class="dimensions"></span>
+              </div>
+              <div class="capture-preview-inner">
+                <img id="captureImg" alt="Captured region" />
+              </div>
+            </div>
+          </div>
+
+          <div class="step-connector" aria-hidden="true"></div>
+
+          <div class="step step-analyze">
+            <div class="step-header">
+              <span class="step-num">2</span>
+              <h2>Analyze</h2>
+            </div>
+            <p class="step-desc">AI extracts sections, layout, colors, and typography.</p>
+            <button type="button" id="btnAnalyze" class="btn btn-secondary btn-lg" disabled>
+              <span class="btn-icon-left">◉</span>
+              Analyze design
+            </button>
+            <div id="analysisArea" class="analysis-area hidden">
+              <div class="analysis-header">Design analysis</div>
+              <pre id="analysisText"></pre>
+            </div>
+          </div>
+
+          <div class="step-connector" aria-hidden="true"></div>
+
+          <div class="step step-generate">
+            <div class="step-header">
+              <span class="step-num">3</span>
+              <h2>Generate</h2>
+            </div>
+            <p class="step-desc">Generate minimal HTML &amp; CSS from the analysis.</p>
+            <button type="button" id="btnGenerate" class="btn btn-primary btn-lg" disabled>
+              <span class="btn-icon-left">◐</span>
+              Generate HTML/CSS
+            </button>
+            <div id="generateStatus" class="status hidden"></div>
+            <div id="generateLiveArea" class="generate-live hidden">
+              <div class="live-row">
+                <div class="live-code-wrap">
+                  <div class="live-code-header">Generated code (live)</div>
+                  <pre id="generateCodeText" class="live-code-pre"></pre>
+                </div>
+                <div class="live-preview-wrap">
+                  <div class="live-preview-header">Live preview</div>
+                  <iframe id="livePreviewFrame" class="live-preview-frame" title="Live preview" sandbox="allow-same-origin"></iframe>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-connector" aria-hidden="true"></div>
+
+          <div class="step step-preview">
+            <div class="step-header">
+              <span class="step-num">4</span>
+              <h2>Preview</h2>
+            </div>
+            <p class="step-desc">Live preview with auto-refresh when files change.</p>
+            <div class="preview-actions">
+              <button type="button" id="btnPreview" class="btn btn-outline btn-lg" disabled>
+                <span class="btn-icon-left">↗</span>
+                Open in browser
+              </button>
+              <button type="button" id="btnOpenOutputFolder" class="btn btn-ghost btn-lg" title="Open output folder in file manager">
+                <span class="btn-icon-left">📁</span>
+                Open output folder
+              </button>
+            </div>
+            <p id="previewUrl" class="preview-url"></p>
+          </div>
+        </div>
+      </main>
+
+      <aside id="settingsPanel" class="settings-panel">
+        <div class="settings-header">
+          <h3>Settings</h3>
+          <button type="button" id="btnSettingsClose" class="btn-icon" title="Close">×</button>
+        </div>
+        <div class="settings-body">
+          <section class="settings-section">
+            <h4 class="settings-section-title">Appearance</h4>
+            <div class="field">
+              <label for="theme">Theme</label>
+              <select id="theme">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">System</option>
+              </select>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h4 class="settings-section-title">Connection</h4>
+            <div class="field">
+              <label for="ollamaUrl">Ollama URL</label>
+              <input type="text" id="ollamaUrl" placeholder="http://localhost:11434" />
+            </div>
+          </section>
+          <section class="settings-section">
+            <h4 class="settings-section-title">Models</h4>
+            <div class="field">
+              <label for="modelFast">Fast model</label>
+              <input type="text" id="modelFast" placeholder="llava:7b" />
+            </div>
+            <div class="field">
+              <label for="modelBest">Best model</label>
+              <input type="text" id="modelBest" placeholder="llama3.2-vision:11b" />
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="useBestForGen" />
+              <span>Use best model for generation only</span>
+            </label>
+          </section>
+          <section class="settings-section">
+            <h4 class="settings-section-title">Output</h4>
+            <div class="field">
+              <label for="outputPath">Output folder</label>
+              <input type="text" id="outputPath" placeholder="Path for generated files" />
+            </div>
+            <div class="field">
+              <label for="previewPort">Preview server port</label>
+              <input type="number" id="previewPort" min="1024" max="65535" placeholder="3847" />
+            </div>
+            <div class="field">
+              <label for="maxImageDimension">Max image size (px) for AI</label>
+              <select id="maxImageDimension">
+                <option value="512">512 — Fastest</option>
+                <option value="1024">1024 — Balanced</option>
+                <option value="2048">2048 — Best quality</option>
+              </select>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h4 class="settings-section-title">Behavior</h4>
+            <label class="checkbox-row">
+              <input type="checkbox" id="autoGenerate" />
+              <span>Auto generate after capture (analyze then generate)</span>
+            </label>
+          </section>
+          <button type="button" id="btnSaveSettings" class="btn btn-primary btn-block">Save settings</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

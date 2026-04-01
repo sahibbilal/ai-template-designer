@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Select region</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c0c0f; font-family: system-ui, -apple-system, sans-serif; }
+    #video {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      object-fit: contain;
+    }
+    #overlay {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    #selection {
+      position: fixed;
+      border: 2px solid #238636;
+      border-radius: 6px;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.5), 0 0 0 1px rgba(35,134,54,0.4);
+      pointer-events: none;
+    }
+    #selection::before {
+      content: attr(data-size);
+      position: absolute;
+      bottom: -28px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 12px;
+      color: #fff;
+      background: #238636;
+      padding: 4px 10px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    #toolbar {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 20px;
+      background: rgba(26,33,41,0.96);
+      border: 1px solid rgba(45,55,68,0.9);
+      border-radius: 10px;
+      pointer-events: auto;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    #toolbar button {
+      padding: 9px 20px;
+      border: none;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    #toolbar button:active { transform: scale(0.98); }
+    #btnCapture { background: #238636; color: #fff; }
+    #btnCapture:hover { background: #2ea043; }
+    #btnCancel { background: rgba(255,255,255,0.08); color: rgba(230,237,243,0.95); }
+    #btnCancel:hover { background: rgba(255,255,255,0.14); }
+    #hint { font-size: 12px; color: rgba(255,255,255,0.5); }
+    /* Source picker */
+    #sourcePicker {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(15,20,25,0.98);
+      overflow: auto;
+    }
+    #sourcePicker.hidden { display: none; }
+    #sourcePicker h2 {
+      color: #e6edf3;
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    #sourceList {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+      max-width: 900px;
+    }
+    .source-card {
+      background: #1e262f;
+      border: 1px solid #2d3744;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.1s;
+    }
+    .source-card:hover {
+      border-color: #238636;
+      transform: scale(1.02);
+    }
+    .source-card img {
+      display: block;
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+    }
+    .source-card span {
+      display: block;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #e6edf3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #pickerCancel {
+      margin-top: 22px;
+      padding: 9px 22px;
+      background: transparent;
+      color: #8b9cad;
+      border: 1px solid #2d3744;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #pickerCancel:hover { background: #2d3744; color: #e6edf3; }
+  </style>
+</head>
+<body>
+  <video id="video" autoplay muted playsinline></video>
+  <div id="overlay">
+    <div id="selection" style="display: none;" data-size=""></div>
+  </div>
+
+  <div id="sourcePicker">
+    <h2>Choose a screen or window to capture</h2>
+    <div id="sourceList"></div>
+    <button type="button" id="pickerCancel">Cancel</button>
+  </div>
+
+  <div id="toolbar" style="display: none;">
+    <span id="hint">Drag to select region</span>
+    <span id="hintError" style="display:none; color: #f85149; font-size: 12px;"></span>
+    <button id="btnCapture">Capture region</button>
+    <button id="btnCancel">Cancel</button>
+  </div>
+
+  <script>
+    (function() {
+      const video = document.getElementById('video');
+      const selection = document.getElementById('selection');
+      const sourcePicker = document.getElementById('sourcePicker');
+      const sourceList = document.getElementById('sourceList');
+      const toolbar = document.getElementById('toolbar');
+      let stream = null;
+      let startX = 0, startY = 0, endX = 0, endY = 0;
+      let dragging = false;
+
+      function showSelection() {
+        const x = Math.min(startX, endX);
+        const y = Math.min(startY, endY);
+        const w = Math.abs(endX - startX);
+        const h = Math.abs(endY - startY);
+        if (w < 10 || h < 10) return;
+        selection.style.left = x + 'px';
+        selection.style.top = y + 'px';
+        selection.style.width = w + 'px';
+        selection.style.height = h + 'px';
+        selection.style.display = 'block';
+        selection.setAttribute('data-size', w + ' \u00d7 ' + h);
+      }
+
+      function getSelectionRect() {
+        const x = Math.min(startX, endX);
+        const y = Math.min(startY, endY);
+        const w = Math.abs(endX - startX);
+        const h = Math.abs(endY - startY);
+        return { x, y, width: w, height: h };
+      }
+
+      document.addEventListener('mousedown', function (e) {
+        if (!stream || !video.videoWidth) return;
+        if (e.target.closest('button') || e.target.closest('#toolbar')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = true;
+        startX = endX = e.clientX;
+        startY = endY = e.clientY;
+        selection.style.display = 'none';
+      }, true);
+
+      document.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        endX = e.clientX;
+        endY = e.clientY;
+        showSelection();
+      }, true);
+
+      document.addEventListener('mouseup', function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        dragging = false;
+        showSelection();
+      }, true);
+
+      document.getElementById('btnCancel').addEventListener('click', function() {
+        if (window.captureApi) window.captureApi.cancel();
+      });
+
+      document.getElementById('pickerCancel').addEventListener('click', function() {
+        if (window.captureApi) window.captureApi.cancel();
+      });
+
+      var hintError = document.getElementById('hintError');
+      document.getElementById('btnCapture').addEventListener('click', function() {
+        hintError.style.display = 'none';
+        hintError.textContent = '';
+        const rect = getSelectionRect();
+        if (rect.width < 10 || rect.height < 10) {
+          hintError.textContent = 'Draw a larger region first';
+          hintError.style.display = 'inline';
+          return;
+        }
+        if (!video.videoWidth || !video.videoHeight) {
+          hintError.textContent = 'Waiting for video…';
+          hintError.style.display = 'inline';
+          return;
+        }
+        var scaleX = video.videoWidth / video.clientWidth;
+        var scaleY = video.videoHeight / video.clientHeight;
+        var vx = Math.round(rect.x * scaleX);
+        var vy = Math.round(rect.y * scaleY);
+        var vw = Math.round(rect.width * scaleX);
+        var vh = Math.round(rect.height * scaleY);
+        if (vw < 1 || vh < 1) return;
+        var canvas = document.createElement('canvas');
+        canvas.width = vw;
+        canvas.height = vh;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(video, vx, vy, vw, vh, 0, 0, vw, vh);
+        var dataUrl = canvas.toDataURL('image/png');
+        if (window.captureApi) window.captureApi.submitResult(dataUrl, { x: vx, y: vy, width: vw, height: vh });
+      });
+
+      function showSourcePicker(sources) {
+        sourceList.innerHTML = '';
+        sources.forEach(function(source) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'source-card';
+          card.innerHTML = '<img src="' + source.thumbnail + '" alt=""><span>' + escapeHtml(source.name) + '</span>';
+          card.addEventListener('click', function() { selectSource(source.id); });
+          sourceList.appendChild(card);
+        });
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      async function selectSource(sourceId) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              mandatory: {
+                chromeMediaSource: 'desktop',
+                chromeMediaSourceId: sourceId
+              }
+            }
+          });
+          video.srcObject = stream;
+          video.onloadedmetadata = function() {
+            sourcePicker.classList.add('hidden');
+            toolbar.style.display = 'flex';
+          };
+        } catch (err) {
+          if (window.captureApi) window.captureApi.cancel();
+        }
+      }
+
+      if (window.captureApi && window.captureApi.onSetSources) {
+        window.captureApi.onSetSources(function(sources) {
+          if (sources && sources.length > 0) {
+            showSourcePicker(sources);
+          } else {
+            if (window.captureApi) window.captureApi.cancel();
+          }
+        });
+      } else {
+        sourcePicker.querySelector('h2').textContent = 'No sources available.';
+      }
+    })();
+  </script>
+</body>
+</html>
